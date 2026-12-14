@@ -941,6 +941,46 @@ const CHUNK_BANK_1711=[
  N('Can you ___ ? I\'ll make the salad. (get / the chicken / into / the oven)','get the chicken into the oven|get the chicken in the oven',['get into the oven the chicken'],'The thing comes straight after "get", then the preposition + the place.')]}
 ];
 CHUNK_BANK_1711.forEach(p=>BANK.push(p));
+// ---------- 14.12: chunks 7 and 8 (approved by Murat 14.12) ----------
+// Appended after CHUNK_BANK_1711, so no existing item index moves. Y = Murat's sentence from the Ledger (dated).
+const CHUNK_BANK_1412=[
+{k:'ch_c7_embedded',sec:'chunk',chunk:'c7',label:'questions inside a sentence keep normal word order',tr:'nasıl tarif etmem gerektiğini bilmiyorum (Turkish has no question order here, so the English direct-question order slips in)',wrong:['how should I','what would it'],
+ trap:'Is the question inside a longer sentence (after "I don\'t know", "tell me", "I wonder", "no matter"...)? Then it is not a real question any more: which order does it need?',
+ why:'After an opener like "do you know", "tell me", "I don\'t know", "I wonder" or "no matter", the question part keeps statement order: subject first, then the verb, and no do / does / did. Do you know when the framework goes live? I don\'t know how I should describe it. No matter how good it is. Only a plain question with nothing in front of it takes question order: When does it go live?',
+ items:[Y('24.10','I don\'t know ___ them. (how / I / should / improve)','how I should improve',['how should I improve']),
+ Y('15.10','Tell me ___ . (what / it / would / look like)','what it would look like',['what would it look like']),
+ Y('15.10','I don\'t remember ___ . (which one / it / was)','which one it was',['which one was it']),
+ Y('07.12','I don\'t understand ___ it all. (how / they / organised)','how they organised|how they organized',['how did they organise','how did they organize']),
+ Y('16.10','It helps me choose ___ the present perfect. (when / I / should / go with)','when I should go with',['when should I go with']),
+ Y('10.12','No matter ___ on numbers, it can still miss the feeling. (how / good / it / is)','how good it is',['how it\'s good']),
+ Y('23.09','Can you please tell me ___ ? (how many items / we / have)','how many items we have',['how many items do we have']),
+ Y('07.12','No one cares about ___ the grammar. (how / you / use)','how you use',['how do you use']),
+ Y('05.11','Could you please explain ___ ? (what / I / should / do)','what I should do',['what should I do']),
+ Y('28.10','Can you remind me ___ ? (what / the topics / were)','what the topics were',['what were the topics','what was the topics']),
+ X('19.11','I don\'t know how should I put that.','I don\'t know how I should put that.|I don\'t know how I should put it.','how should I','how I should'),
+ N('Do you know ___ ? (when / the framework / goes live)','when the framework goes live',['when does the framework go live']),
+ N('I wonder ___ so late. (why / the train / is)','why the train is',['why is the train']),
+ N('Can you tell me ___ ? (where / the nearest pharmacy / is)','where the nearest pharmacy is',['where is the nearest pharmacy']),
+ N('I\'m not sure ___ in time. (whether / they / will / finish)','whether they will finish|whether they\'ll finish',['whether will they finish']),
+ N('I asked the receptionist ___ . (what time / breakfast / started)','what time breakfast started',['what time did breakfast start']),
+ N('___ ? (when / the framework / go live) (a plain question, nothing before it)','When does the framework go live',['When the framework goes live'],'Nothing comes before it, so it\'s a normal question and keeps question order: When does it go live?')]},
+{k:'ch_c8_subjectq',sec:'chunk',chunk:'c8',label:'who / what / which as the subject: no do/did',tr:'Seni kim aradı? (Turkish has no helper verb, so "did" gets added out of habit)',wrong:['did call','did happen'],
+ trap:'Is "who / what / which" the one doing the action? Then the verb follows straight on, with no do / did.',
+ why:'When who, what, which (+ noun) or how many (+ noun) is the subject, the one doing the action, the verb comes straight after it: Who called you? What happened? Which team won? How many people came? "Did" is only needed when the question word is the object, the person or thing the action happens to: Who did you call?',
+ items:[N('___ you this morning? (who / call)','Who called',['Who did call']),
+ N('___ at the meeting? (what / happen)','What happened',['What did happen']),
+ N('___ the match last night? (which team / win)','Which team won',['Which team did win']),
+ N('___ to the party in the end? (how many people / come)','How many people came',['How many people did come']),
+ N('___ the vase? It was fine this morning. (who / break)','Who broke',['Who did break']),
+ N('___ you change your mind? (what / make)','What made',['What did make']),
+ N('___ the budget file last? (who / update)','Who updated',['Who did update']),
+ N('In the end, ___ best for the team? (which option / work)','which option worked',['which option did work']),
+ N('___ the dishes in your house? (who / usually / do)','Who usually does',['Who does usually do','Who usually do']),
+ N('Someone called you. Ask about that person: ___ ?','Who called you',['Who did call you']),
+ N('___ at the airport? (who / you / meet)','Who did you meet',['Who you met','Who met you'],'Here "who" is the object, the person the action happens to, so the question does need did: Who did you meet?'),
+ N('___ at the shop? (what / Yaz / buy)','What did Yaz buy',['What Yaz bought','What bought Yaz'],'Here "what" is the object, the thing the action happens to, so the question does need did: What did Yaz buy?')]}
+];
+CHUNK_BANK_1412.forEach(p=>BANK.push(p));
 // Chunk list as agreed on 12.10 (meta/chunks in the Fluency Ledger). keys = the quiz patterns that train it.
 // CHUNK_DEFAULT is used until the Ledger's statuses are copied into this quiz's memory (chunks/state).
 const CHUNKS=[
@@ -950,6 +990,8 @@ const CHUNKS=[
  {id:'c4',layer:'chunk',n:4,title:'no "a" before uncountable nouns',keys:['ch_c4_uncount']},
  {id:'c5',layer:'chunk',n:5,title:'"still" goes before "have"',keys:['ch_c5_still']},
  {id:'c6',layer:'chunk',n:6,title:'get + something + preposition (moving or placing something)',keys:['ch_c6_get']},
+ {id:'c7',layer:'chunk',n:7,title:'questions inside a sentence keep normal word order',keys:['ch_c7_embedded']},
+ {id:'c8',layer:'chunk',n:8,title:'who / what / which as the subject: no do/did',keys:['ch_c8_subjectq']},
  {id:'s1',layer:'slice',n:1,title:'"yet" → present perfect',keys:['ch_s1_yet']},
  {id:'s2',layer:'slice',n:2,title:'"already" and "just" → present perfect',keys:['ch_s2_already']},
  {id:'s3',layer:'slice',n:3,title:'finished time → past simple',keys:['ch_s3_finished']},
