@@ -375,9 +375,181 @@ def find_c6(sent):
     return out
 
 
+# ---------- chunk 7: questions inside a sentence keep normal word order (added 14.12.26) ----------
+# After an opener (do you know, can you tell me, I wonder, I don't know, I'm not sure, no matter,
+# I asked...), the question part keeps statement order: "I don't know how I should describe it".
+# WRONG = do/does/did kept ("Do you know when does it go live?"), a modal or be before the subject
+# ("how should I describe it"), or "no matter how it's good" (adjective split from how).
+# Not counted: "how to say" (no subject, so no word order to get wrong), "if not / if so".
+C7_OPENER = re.compile(
+    r"\b(?:(?:do|did|does)\s+(?:you|he|she|they|we)\s+know|(?:don['’]?t|doesn['’]?t|didn['’]?t|do\s+not|did\s+not|not|never|want\s+to|wanted\s+to|to)\s+know"
+    r"|(?:have|has|had)\s+no\s+idea|no\s+idea|any\s+idea"
+    r"|(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?tell\s+(?:me|us|him|her|them)"
+    r"|wonder(?:ed|ing)?|not\s+sure|curious"
+    r"|no\s+matter|(?:(?<=\bi\s)|(?<=\bhe\s)|(?<=\bshe\s)|(?<=\bwe\s)|(?<=\bthey\s)|(?<=\byou\s))asked(?:\s+(?:me|him|her|them|you|us))?|ask(?:ed|ing)?\s+(?:me|him|her|them|you|us)"
+    r"|(?:don['’]?t|didn['’]?t|can['’]?t|couldn['’]?t|do\s+not)\s+(?:understand|remember|imagine|see)"
+    r"|(?:figure|figured|figuring|find|found|finding)\s+out|let\s+(?:me|us)\s+know"
+    r"|(?:let['’]?s|let\s+us|to|will|['’]ll|can|could|we['’]ll)\s+see|explain(?:ed|s)?|depends\s+on|remind\s+(?:me|us)"
+    r"|choos(?:e|es|ing)|decid(?:e|es|ed|ing)|(?<!\bwhat\s)(?<!\bhow\s)about|(?<=,\s)or|(?<=\s)or)"
+    r"\s*,?\s+(?:\w+-\s+)?(?P<wh>how|what|when|where|why|who|whom|which|whether|if)\b(?P<rest>.*)$", re.I)
+C7_SUBJ_PRON = {"i", "you", "he", "she", "we", "they", "it", "there", "this", "that", "these", "those",
+                "people", "someone", "somebody", "everyone", "everybody", "everything", "nobody", "anyone",
+                "anything", "something", "nothing", "one"}
+C7_DET = {"the", "a", "an", "my", "your", "his", "her", "our", "their", "its", "this", "that", "these", "those",
+          "every", "each", "all", "some", "any", "no", "both", "many", "most", "much", "more", "other"}
+C7_DO = {"do", "does", "did", "don't", "doesn't", "didn't"}
+C7_BE = {"is", "are", "was", "were", "'s", "'re", "am"}
+C7_MODAL = {"can", "could", "should", "would", "will", "might", "must", "may", "shall", "has", "have", "had",
+            "can't", "couldn't", "shouldn't", "wouldn't", "won't", "isn't", "aren't", "wasn't", "weren't",
+            "hasn't", "haven't", "'ll", "'d", "'ve"}
+C7_NOT_ADJ = {"a", "an", "the", "not", "going", "called", "able", "about", "in", "on", "at", "to", "for", "with",
+              "like", "that", "what", "so", "still", "just", "really", "also", "always", "never", "now", "here",
+              "there", "all", "being", "been", "done"}
+C7_HOW_AMOUNT = {"much", "many"}
+
+def c7_tokens(text):
+    """Words in order, with "it's" -> "it", "'s" and "what's" -> "what", "'s"; punctuation kept as its own token."""
+    toks = []
+    for w in re.findall(r"['’]?[A-Za-z0-9]+(?:['’][A-Za-z]+)?|[,;:?!.\"“”‘]", text):
+        w = w.replace("’", "'")
+        m = re.match(r"^(.+?)('s|'re|'ll|'d|'ve|'m)$", w, re.I)
+        if m and m.group(1).lower() not in ("let",) and not w.lower().endswith("n't"):
+            toks += [m.group(1), m.group(2).lower()]
+        else:
+            toks.append(w)
+    return toks
+
+def c7_is_subject(tok):
+    t = tok.lower()
+    return t in C7_SUBJ_PRON or t in C7_DET or (tok[:1].isupper() and t not in ("i'm",) and t.isalpha()) or tok.isdigit()
+
+def find_c7(sent):
+    out, real_seen, prev_real, n_prev = [], False, False, 0
+    # scan every opener (they can repeat: "I don't know how should I..., or I don't know which paths I...")
+    pos = 0
+    while True:
+        if pos and prev_real and len(out) > n_prev: real_seen = True
+        m = C7_OPENER.search(sent, pos)
+        if not m: break
+        pos = m.start("wh") + 1
+        is_or = re.match(r",?\s*or\b", sent[m.start():], re.I) is not None
+        prev_real, n_prev = not is_or, len(out)
+        if is_or and not real_seen: continue                               # "or how...": only after a real opener
+        wh, rest = m.group("wh").lower(), m.group("rest")
+        before = sent[:m.start("wh")]
+        if re.search(r"[:\"“‘]\s*(?:\w+-\s+)?$", before): continue          # quoting a question word for word
+        toks = [t for t in c7_tokens(rest)]
+        if not toks or toks[0] in ",;:?!.": continue                       # "I don't know why." / "who, how"
+        low = [t.lower() for t in toks]
+        i = 0
+        if wh in ("if", "whether") and low[0] in ("not", "so", "yes", "any"): continue
+        if wh == "how":
+            if low[0] in ("to", "come", "about"): continue                 # how to say (no subject), how come, how about
+            if low[0] in C7_HOW_AMOUNT:                                     # how much / how many (+ noun)
+                i = 1
+                if i < len(low) and low[i].isalpha() and not c7_is_subject(toks[i]) and low[i] not in C7_DO | C7_BE | C7_MODAL:
+                    i += 1
+            elif low[0].isalpha() and not c7_is_subject(toks[0]) and low[0] not in C7_DO | C7_BE | C7_MODAL:
+                i = 1                                                       # how good / how lonely / how quickly
+        elif wh in ("what", "which") and low[0] in ("one", "ones"):
+            i = 1                                                           # which one was it
+        elif wh in ("what", "which") and low[0].isalpha() and low[0] not in C7_DO | C7_BE | C7_MODAL \
+                and not c7_is_subject(toks[0]) and len(low) > 1 and (c7_is_subject(toks[1]) or low[1] in C7_DO | C7_BE | C7_MODAL):
+            i = 1                                                           # which paths I..., what time does...
+        if i >= len(toks) or toks[i] in ",;:?!.": continue
+        t0 = low[i]
+        t1 = low[i + 1] if i + 1 < len(low) else None
+        T1 = toks[i + 1] if i + 1 < len(toks) else None
+        span = (wh + " " + " ".join(toks[:i + 3])).strip()
+        if t0 == "to": continue                                             # "what to do", "which one to go with"
+        if t0 in C7_DO:
+            if T1 and T1 not in ",;:?!." and c7_is_subject(T1):
+                sug = None if (wh in ("who", "what") and t1 == "it") else False
+                out.append({"item": "c7", "match": span, "suggest": sug})
+            continue
+        if t0 in C7_BE or t0 in C7_MODAL:
+            if T1 is None or T1 in ",;:?!.":
+                out.append({"item": "c7", "match": span, "suggest": None})  # "no matter who is" (cut off)
+            elif t1 in ("i", "you", "he", "she", "we", "they", "it", "there"):
+                out.append({"item": "c7", "match": span, "suggest": False})  # how should I / what is it / what would it
+            elif c7_is_subject(T1):
+                # "when is the meeting" = wrong; "what is the reason" could be either way round
+                sug = None if (t0 in C7_BE and wh in ("what", "who", "which")) else False
+                out.append({"item": "c7", "match": span, "suggest": sug})
+            elif wh in ("what", "who", "which") or (wh == "how" and i > 0):
+                out.append({"item": "c7", "match": span, "suggest": True})   # what is happening, who can help
+            continue
+        if c7_is_subject(toks[i]):
+            # "no matter how it's good": plain how + subject + be + adjective
+            if wh == "how" and i == 0 and t1 in C7_BE and i + 2 < len(low):
+                adj = low[i + 2]
+                if adj.isalpha() and adj not in C7_NOT_ADJ and not adj.endswith(("ing", "ed", "en")):
+                    nomatter = re.search(r"no\s+matter\b", before, re.I)
+                    out.append({"item": "c7", "match": span, "suggest": False if nomatter else None})
+                    continue
+            out.append({"item": "c7", "match": span, "suggest": True})       # when the framework goes live
+            continue
+        if t0 in ("actually", "really", "exactly", "just", "already") and t1: t0 = t1      # what actually happened
+        if (wh in ("what", "who", "which") or (wh == "how" and i > 0)) and c8_verbish(t0):
+            out.append({"item": "c7", "match": span, "suggest": True})       # what happened, how many people came
+    return out
+
+# ---------- chunk 8: who / what / which / how many as the subject: no do/did (added 14.12.26) ----------
+# Direct questions only, at the start of a sentence. WRONG = "Who did call you?", "What did happen?".
+# Not counted: object questions ("Who did you call?"), be or a modal ("Who is coming?", "Who can help?"),
+# emphatic DID in capitals, "what ... was / is" (a statement: "what came to mind was..."), "what a ...".
+C8_START = re.compile(
+    r"^(?:(?:so|and|but|okay|ok|well|then|actually|anyway|now|claude|right|also|by\s+the\s+way|oh|hey)\s*,?\s+)*"
+    r"(?P<wh>who|what|which|how\s+many|how\s+much)\b(?P<rest>.*)$", re.I)
+C8_IRREG = {"came", "went", "made", "broke", "won", "took", "got", "said", "told", "saw", "gave", "left", "ran", "began",
+            "became", "brought", "bought", "caught", "fell", "felt", "found", "held", "kept", "knew", "lost", "meant",
+            "met", "paid", "sent", "sat", "spoke", "stood", "thought", "threw", "understood", "wrote", "chose", "drove",
+            "ate", "flew", "grew", "hit", "hurt", "led", "let", "rang", "rose", "showed", "sold", "stole", "taught",
+            "woke", "wore", "beat", "drew", "forgot", "built", "spent", "lent", "won't"}
+C8_NOT_VERB = {"is", "was", "are", "were", "has", "had", "have", "does", "this", "its", "his", "us", "yes", "less",
+               "else", "kind", "sort", "a", "an", "the", "about", "if", "time", "now", "exactly", "really", "actually",
+               "else", "kinds", "sorts", "times", "ways"}
+
+def c8_verbish(w):
+    w = w.lower()
+    if w in C8_NOT_VERB or not w.isalpha(): return False
+    return w.endswith("ed") or w in C8_IRREG or (w.endswith("s") and not w.endswith("ss") and len(w) > 3) \
+        or w in ("put", "set", "cut", "cost", "read", "hit", "let", "shut", "quit", "matter")
+
+def find_c8(sent):
+    m = C8_START.match(sent)
+    if not m: return []
+    wh, rest = re.sub(r"\s+", " ", m.group("wh").lower()), m.group("rest")
+    toks = c7_tokens(rest)
+    low = [t.lower() for t in toks]
+    if not toks or toks[0] in ",;:?!.": return []
+    i = 0
+    if wh in ("which", "how many", "how much") or (wh == "what" and not c8_verbish(low[0]) and low[0] not in C7_DO):
+        if wh == "what" and (low[0] in ("a", "an", "about", "if", "else") or c7_is_subject(toks[0])): return []
+        if wh != "what" and (low[0] in ("is", "was", "of") or low[0] in ("i", "you", "he", "she", "we", "they", "it")): return []
+        if not low[0].isalpha() and not low[0].isdigit(): return []
+        i = 1                                                               # which team / how many people / what time
+    if i >= len(toks) or toks[i] in ",;:?!.": return []
+    t0 = low[i]
+    span = " ".join([wh] + toks[:i + 3])
+    ends_q = sent.rstrip().endswith("?")
+    tail = " ".join(low[i + 1:])
+    if t0 in C7_DO:
+        T1 = toks[i + 1] if i + 1 < len(toks) else None
+        if T1 is None or T1 in ",;:?!." or c7_is_subject(T1): return []     # object question: Who did you call?
+        if toks[i] == "DID": return []                                      # emphatic, said in capitals
+        so_reply = re.match(r"^\s*so\b", sent, re.I) is not None
+        return [{"item": "c8", "match": span, "suggest": None if so_reply else False}]
+    if t0 in C7_BE or t0 in C7_MODAL: return []                             # be / modal: not this chunk
+    if not c8_verbish(t0): return []
+    if re.search(r"\b(?:is|was)\b", tail): return []                        # "what came to mind was ...": a statement
+    if wh == "what" and i == 1 and re.search(r"\b(?:for|about|with|to|of|on|at|in|from)\s*\??$", sent.strip(), re.I):
+        return []                                                           # "What 4 stands for?": object question
+    return [{"item": "c8", "match": span, "suggest": True if ends_q else None}]
+
 FINDERS = {"c1": find_c1, "c2": find_c2, "c3": find_c3, "c4": find_c4, "c5": find_c5,
            "s1": find_s1, "s2": find_s2, "s3": find_s3, "s4": find_s4,
-           "s5": find_s5, "s6": find_s6, "s7": find_s7, "c6": find_c6}
+           "s5": find_s5, "s6": find_s6, "s7": find_s7, "c6": find_c6, "c7": find_c7, "c8": find_c8}
 
 def slot_turns(path):
     """Turns tagged [slot] in the header: inside the fixing slot marks (29.10.26)."""

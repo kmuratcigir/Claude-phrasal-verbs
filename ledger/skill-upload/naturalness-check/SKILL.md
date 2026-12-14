@@ -297,7 +297,7 @@ python3 pv.py murat_turns.txt meta/pv_tracker.json pv_candidates.json drilled_wo
 python3 chunks.py find murat_turns.txt meta/chunks.json chunk_candidates.json slot_targets.txt
 ```
 
-`chunks.py find` (added 12.10.26) prints a CHUNK REVIEW LIST for every open chunk and slice (c1–c5 and s1–s4 since 12.10.26; s5–s7 since 29.10.26; c6 since 16.11.26):
+`chunks.py find` (added 12.10.26) prints a CHUNK REVIEW LIST for every open chunk and slice (c1–c5 and s1–s4 since 12.10.26; s5–s7 since 29.10.26; c6 since 16.11.26; c7 and c8 since 14.12.26):
 index, item id, mode, turn, the script's suggestion (`correct`, `WRONG`, or `decide` when it can't
 tell), the matched words and the sentence. If it prints `NOT COUNTED (no finder yet ...)`, Murat opened
 a chunk the script can't count yet: the other open chunks are still counted; say in the report
@@ -305,7 +305,13 @@ a chunk the script can't count yet: the other open chunks are still counted; say
 `decide`, judge by the c6 definition in `meta/chunks`: right = get + object + preposition used for
 moving or placing something; drop it if "get" means become/receive, if it has no object, or if it's
 get + someone + to + verb ("got my daughter to the gym" comes out as `decide` by design, since "to"
-is ambiguous). If there was a fixing slot, it
+is ambiguous). For c7 `decide`s (mostly "what / who / which + is / was + the..." after an opener,
+e.g. "remind me what was the topics"), judge by the c7 definition: wrong if the clause should read
+"what the topics were"; right if the question word is itself the subject ("I wonder who is the best
+player"). "how to say it" and "which one to go with" are never c7 candidates (no subject). For c8
+`decide`s: count it only if it's a real direct question with the question word as the subject; drop
+statements like "what came to mind was...", fragments, and an emphatic "So who DID call you?" in a
+reply. If there was a fixing slot, it
 also prints a SLOT LIST: the drilled targets inside the slot, kept out of the counts. Use it only to
 check the slot's **Slot result:** line and repeat that line in the report; never add these uses to
 the chunks block. If it prints `SLOT: targets given but no turn is tagged [slot]`, the tagging went
